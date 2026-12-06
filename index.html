@@ -63,9 +63,20 @@
     cssLink.href = cdnFull + "leaflet.css";
     document.head.appendChild(cssLink);
 
+    const drawCdn = proto + cdnHost + "/leaflet-draw@1.0.4/dist/";
+    const drawCss = document.createElement("link");
+    drawCss.rel = "stylesheet";
+    drawCss.href = drawCdn + "leaflet.draw.css";
+    document.head.appendChild(drawCss);
+
     const scriptTag = document.createElement("script");
-    scriptTag.src = cdnFull + "leaflet.js";
-    scriptTag.onload = initMap;
+    scriptTag.src = drawCdn + "leaflet.js".replace("leaflet", "../leaflet@1.9.4/dist/leaflet");
+    scriptTag.onload = function() {
+        const drawScript = document.createElement("script");
+        drawScript.src = drawCdn + "leaflet.draw.js";
+        drawScript.onload = initMap;
+        document.body.appendChild(drawScript);
+    };
     document.body.appendChild(scriptTag);
 
     function initMap() {
