@@ -92,7 +92,14 @@
             attribution: '© 內政部國土測繪中心',
             maxZoom: 20
         }).addTo(map);
-
+        
+        const photoLayer = L.tileLayer(nlscBase + "PHOTO2" + suffix, {
+            attribution: '© 內政部國土測繪中心',
+            maxZoom: 20
+        });
+        L.control.layers(
+            { "通用電子地圖": emapLayer, "正射影像 (空拍圖)": photoLayer },
+            
         // 2. 段籍圖圖層（顯示段界與段名）
         const sectLayer = L.tileLayer(nlscBase + "LANDSECT" + suffix, {
             attribution: '© 內政部國土測繪中心',
