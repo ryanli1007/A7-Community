@@ -156,6 +156,42 @@
                 });
             });
         }
+        const drawnItems = new L.FeatureGroup().addTo(map);
+        map.addControl(new L.Control.Draw({
+            edit: { featureGroup: drawnItems },
+            draw: { polygon: true, polyline: false, rectangle: true, circle: false, marker: false, circlemarker: false }
+        }));
+
+        const savedPolys = JSON.parse(localStorage.getItem('my_polys'));
+        if (savedPolys) {
+            L.geoJSON(savedPolys, {
+                style: { color: '#d32f2f', fillOpacity: 0.25 },
+                onEachFeature: function(f, l) {
+                    if (f.properties && f.properties.label) {
+                        l.bindTooltip(f.properties.label, { permanent: true, direction: 'center', className: 'community-label' });
+                    }
+                    drawnItems.addLayer(l);
+                }
+            });
+        }
+
+        function savePolys() {
+            localStorage.setItem('my_polys', JSON.stringify(drawnItems.toGeoJSON()));
+        }
+
+        map.on(L.Draw.Event.CREATED, function(e) {
+            const name = prompt("請輸入「社區名稱」：");
+            if (!name || !name.trim()) return;
+            const lot = prompt("請輸入「段名與地號」（例如：善捷段44地號）：") || "";
+            const label = lot.trim() ? `${name.trim()}<br>${lot.trim()}` : name.trim();
+            e.layer.setStyle({ color: '#d32f2f', fillOpacity: 0.25 });
+            e.layer.feature = { type: 'Feature', properties: { label: label } };
+            e.layer.bindTooltip(label, { permanent: true, direction: 'center', className: 'community-label' });
+            drawnItems.addLayer(e.layer);
+            savePolys();
+        });
+
+        map.on('draw:edited draw:deleted', savePolys);
 
         renderAll();
 
