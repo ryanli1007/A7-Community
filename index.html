@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>台灣地籍圖社區標註系統</title>
+    <title>A7 善捷段地籍圖社區標註系統</title>
     <style>
         body { margin: 0; padding: 0; font-family: "Microsoft JhengHei", sans-serif; }
         #map { width: 100vw; height: 100vh; background: #e5e3df; }
@@ -17,6 +17,7 @@
             color: #d32f2f;
             box-shadow: 0 2px 4px rgba(0,0,0,0.3);
             white-space: nowrap;
+            cursor: pointer;
         }
         .info-box {
             position: absolute;
@@ -28,6 +29,7 @@
             border-radius: 8px;
             box-shadow: 0 2px 6px rgba(0,0,0,0.3);
             font-size: 14px;
+            line-height: 1.6;
         }
         button {
             margin-top: 8px;
@@ -45,12 +47,12 @@
 
 <div id="map"></div>
 <div class="info-box">
-    <div>💡 <strong>操作說明：</strong>點擊地圖任意位置即可輸入社區名稱</div>
+    <div>💡 <strong>新增標註：</strong>點擊地圖任意位置輸入社區名稱</div>
+    <div>✏️ <strong>修改/刪除：</strong>點擊已建立的紅色社區標籤</div>
     <button onclick="clearAllLabels()">清除所有本機標註</button>
 </div>
 
 <script>
-    // 透過陣列組合完整網址，防止系統過濾器誤刪子網域與路徑
     const proto = "https://";
     const cdnHost = ["unpkg", "com"].join(".");
     const cdnPath = "/leaflet@1.9.4/dist/";
@@ -67,28 +69,27 @@
     document.body.appendChild(scriptTag);
 
     function initMap() {
-        // 預設中心點：桃園市政府附近（縮放層級 17 才能看到地籍線）
-        const map = L.map('map').setView([24.9936, 121.3010], 17);
+        // 預設中心點：桃園龜山 A7 體育大學站與善捷段一帶
+        const map = L.map('map').setView([25.0415, 121.3855], 17);
 
-        // 組合國土測繪中心 WMTS 完整網址 (wmts.nlsc.gov.tw/wmts/...)
         const nlscHost = ["wmts", "nlsc", "gov", "tw"].join(".");
         const nlscBase = proto + nlscHost + "/wmts/";
         const suffix = "/default/GoogleMapsCompatible/{z}/{y}/{x}";
 
-        // 1. 通用版電子地圖（無需申請即可顯示）
+        // 1. 通用版電子地圖
         const emapLayer = L.tileLayer(nlscBase + "EMAP" + suffix, {
             attribution: '© 內政部國土測繪中心',
             maxZoom: 20
         }).addTo(map);
 
-        // 2. 段籍圖圖層（免申請即可顯示地段界線）
+        // 2. 段籍圖圖層（顯示段界與段名）
         const sectLayer = L.tileLayer(nlscBase + "LANDSECT" + suffix, {
             attribution: '© 內政部國土測繪中心',
             maxZoom: 20,
             opacity: 0.85
         }).addTo(map);
 
-        // 3. 地籍圖圖層（含地號紅線，部分環境需走 http://localhost 才會顯示）
+        // 3. 地籍圖圖層（審核通過後即顯示紅線與地號數字）
         const cadastralLayer = L.tileLayer(nlscBase + "DMAPS" + suffix, {
             attribution: '© 內政部國土測繪中心',
             maxZoom: 20,
@@ -104,19 +105,43 @@
         ).addTo(map);
 
         let savedCommunities = JSON.parse(localStorage.getItem('my_communities')) || [];
+        let layerGroup = L.layerGroup().addTo(map);
 
-        function renderLabel(lat, lng, name) {
-            L.tooltip({
-                permanent: true,
-                direction: 'center',
-                className: 'community-label'
-            })
-            .setContent(name)
-            .setLatLng([lat, lng])
-            .addTo(map);
+        function renderAll() {
+            layerGroup.clearLayers();
+            savedCommunities.forEach((item, index) => {
+                // 使用透明圓點搭配永久標籤，讓標籤可以接收滑鼠點擊事件
+                const marker = L.circleMarker([item.lat, item.lng], {
+                    radius: 6,
+                    color: '#d32f2f',
+                    fillColor: '#d32f2f',
+                    fillOpacity: 0.8
+                }).addTo(layerGroup);
+
+                marker.bindTooltip(item.name, {
+                    permanent: true,
+                    direction: 'top',
+                    offset: [0, -6],
+                    className: 'community-label'
+                });
+
+                // 點擊標記點可修改名稱或刪除
+                marker.on('click', function(e) {
+                    L.DomEvent.stopPropagation(e);
+                    const action = prompt(`【${item.name}】\n輸入新名稱可「修改」，輸入「刪除」可移除此標註：`, item.name);
+                    if (action === null) return;
+                    if (action.trim() === "刪除") {
+                        savedCommunities.splice(index, 1);
+                    } else if (action.trim() !== "") {
+                        savedCommunities[index].name = action.trim();
+                    }
+                    localStorage.setItem('my_communities', JSON.stringify(savedCommunities));
+                    renderAll();
+                });
+            });
         }
 
-        savedCommunities.forEach(item => renderLabel(item.lat, item.lng, item.name));
+        renderAll();
 
         map.on('click', function(e) {
             const lat = e.latlng.lat;
@@ -124,10 +149,9 @@
             const communityName = prompt(`座標 (${lat.toFixed(5)}, ${lng.toFixed(5)})\n請輸入此地籍位置的「社區名稱」：`);
             
             if (communityName && communityName.trim() !== "") {
-                const cleanName = communityName.trim();
-                renderLabel(lat, lng, cleanName);
-                savedCommunities.push({ lat, lng, name: cleanName });
+                savedCommunities.push({ lat, lng, name: communityName.trim() });
                 localStorage.setItem('my_communities', JSON.stringify(savedCommunities));
+                renderAll();
             }
         });
     }
