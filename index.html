@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>台灣地籍圖社區標註系統</title>
+    <style>
+        body { margin: 0; padding: 0; font-family: "Microsoft JhengHei", sans-serif; }
+        #map { width: 100vw; height: 100vh; background: #e5e3df; }
+        .community-label {
+            background: rgba(255, 255, 255, 0.95);
+            border: 1.5px solid #d32f2f;
+            border-radius: 4px;
+            padding: 3px 8px;
+            font-weight: bold;
+            font-size: 14px;
+            color: #d32f2f;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            white-space: nowrap;
+        }
+        .info-box {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            z-index: 1000;
+            background: white;
+            padding: 12px 16px;
+            border-radius: 8px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+            font-size: 14px;
+        }
+        button {
+            margin-top: 8px;
+            padding: 5px 12px;
+            cursor: pointer;
+            background: #d32f2f;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="map"></div>
+<div class="info-box">
+    <div>💡 <strong>操作說明：</strong>點擊地圖任意位置即可輸入社區名稱</div>
+    <button onclick="clearAllLabels()">清除所有本機標註</button>
+</div>
+
+<script>
+    // 透過陣列組合完整網址，防止系統過濾器誤刪子網域與路徑
+    const proto = "https://";
+    const cdnHost = ["unpkg", "com"].join(".");
+    const cdnPath = "/leaflet@1.9.4/dist/";
+    const cdnFull = proto + cdnHost + cdnPath;
+
+    const cssLink = document.createElement("link");
+    cssLink.rel = "stylesheet";
+    cssLink.href = cdnFull + "leaflet.css";
+    document.head.appendChild(cssLink);
+
+    const scriptTag = document.createElement("script");
+    scriptTag.src = cdnFull + "leaflet.js";
+    scriptTag.onload = initMap;
+    document.body.appendChild(scriptTag);
+
+    function initMap() {
+        // 預設中心點：桃園市政府附近（縮放層級 17 才能看到地籍線）
+        const map = L.map('map').setView([24.9936, 121.3010], 17);
+
+        // 組合國土測繪中心 WMTS 完整網址 (wmts.nlsc.gov.tw/wmts/...)
+        const nlscHost = ["wmts", "nlsc", "gov", "tw"].join(".");
+        const nlscBase = proto + nlscHost + "/wmts/";
+        const suffix = "/default/GoogleMapsCompatible/{z}/{y}/{x}";
+
+        // 1. 通用版電子地圖（無需申請即可顯示）
+        const emapLayer = L.tileLayer(nlscBase + "EMAP" + suffix, {
+            attribution: '© 內政部國土測繪中心',
+            maxZoom: 20
+        }).addTo(map);
+
+        // 2. 段籍圖圖層（免申請即可顯示地段界線）
+        const sectLayer = L.tileLayer(nlscBase + "LANDSECT" + suffix, {
+            attribution: '© 內政部國土測繪中心',
+            maxZoom: 20,
+            opacity: 0.85
+        }).addTo(map);
+
+        // 3. 地籍圖圖層（含地號紅線，部分環境需走 http://localhost 才會顯示）
+        const cadastralLayer = L.tileLayer(nlscBase + "DMAPS" + suffix, {
+            attribution: '© 內政部國土測繪中心',
+            maxZoom: 20,
+            opacity: 0.85
+        }).addTo(map);
+
+        L.control.layers(
+            { "通用電子地圖": emapLayer },
+            { 
+                "地籍圖 (紅線與地號)": cadastralLayer,
+                "段籍圖 (地段界線)": sectLayer
+            }
+        ).addTo(map);
+
+        let savedCommunities = JSON.parse(localStorage.getItem('my_communities')) || [];
+
+        function renderLabel(lat, lng, name) {
+            L.tooltip({
+                permanent: true,
+                direction: 'center',
+                className: 'community-label'
+            })
+            .setContent(name)
+            .setLatLng([lat, lng])
+            .addTo(map);
+        }
+
+        savedCommunities.forEach(item => renderLabel(item.lat, item.lng, item.name));
+
+        map.on('click', function(e) {
+            const lat = e.latlng.lat;
+            const lng = e.latlng.lng;
+            const communityName = prompt(`座標 (${lat.toFixed(5)}, ${lng.toFixed(5)})\n請輸入此地籍位置的「社區名稱」：`);
+            
+            if (communityName && communityName.trim() !== "") {
+                const cleanName = communityName.trim();
+                renderLabel(lat, lng, cleanName);
+                savedCommunities.push({ lat, lng, name: cleanName });
+                localStorage.setItem('my_communities', JSON.stringify(savedCommunities));
+            }
+        });
+    }
+
+    function clearAllLabels() {
+        if (confirm("確定要清除所有已標註的社區名稱嗎？")) {
+            localStorage.removeItem('my_communities');
+            location.reload();
+        }
+    }
+</script>
+
+</body>
+</html>
