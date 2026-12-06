@@ -55,27 +55,29 @@
 <script>
     const proto = "https://";
     const cdnHost = ["unpkg", "com"].join(".");
-    const cdnPath = "/leaflet@1.9.4/dist/";
-    const cdnFull = proto + cdnHost + cdnPath;
+    const leafletBase = proto + cdnHost + "/leaflet@1.9.4/dist/";
+    const drawBase = proto + cdnHost + "/leaflet-draw@1.0.4/dist/";
 
-    const cssLink = document.createElement("link");
-    cssLink.rel = "stylesheet";
-    cssLink.href = cdnFull + "leaflet.css";
-    document.head.appendChild(cssLink);
+    const css1 = document.createElement("link");
+    css1.rel = "stylesheet";
+    css1.href = leafletBase + "leaflet.css";
+    document.head.appendChild(css1);
 
-    const drawCdn = proto + cdnHost + "/leaflet-draw@1.0.4/dist/";
-    const drawCss = document.createElement("link");
-    drawCss.rel = "stylesheet";
-    drawCss.href = drawCdn + "leaflet.draw.css";
-    document.head.appendChild(drawCss);
+    const css2 = document.createElement("link");
+    css2.rel = "stylesheet";
+    css2.href = drawBase + "leaflet.draw.css";
+    document.head.appendChild(css2);
 
-    const scriptTag = document.createElement("script");
-    scriptTag.src = drawCdn + "leaflet.js".replace("leaflet", "../leaflet@1.9.4/dist/leaflet");
-    scriptTag.onload = function() {
-        const drawScript = document.createElement("script");
-        drawScript.src = drawCdn + "leaflet.draw.js";
-        drawScript.onload = initMap;
-        document.body.appendChild(drawScript);
+    const js1 = document.createElement("script");
+    js1.src = leafletBase + "leaflet.js";
+    js1.onload = function() {
+        const js2 = document.createElement("script");
+        js2.src = drawBase + "leaflet.draw.js";
+        js2.onload = initMap;
+        document.body.appendChild(js2);
+    };
+    document.body.appendChild(js1);
+
     };
     document.body.appendChild(scriptTag);
 
